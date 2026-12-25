@@ -2,6 +2,12 @@ import { env } from '../config/env.js';
 import { ApiError } from '../utils/ApiError.js';
 import { sendError } from '../utils/response.js';
 
+function redactLogMessage(message) {
+  return String(message || '')
+    .replace(/mongodb(?:\+srv)?:\/\/\S+/gi, 'mongodb://[REDACTED]')
+    .replace(/AIza[0-9A-Za-z_-]{15,}/g, '[REDACTED_API_KEY]');
+}
+
 export function errorHandler(err, _req, res, _next) {
   if (err instanceof ApiError) {
     return sendError(res, err.statusCode, err.code, err.message);
@@ -31,7 +37,7 @@ export function errorHandler(err, _req, res, _next) {
   }
 
   if (!env.isProduction) {
-    console.error('[error]', err.message);
+    console.error('[error]', redactLogMessage(err.message));
   } else {
     console.error('[error] Unexpected server error occurred.');
   }

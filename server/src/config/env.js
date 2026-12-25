@@ -14,6 +14,15 @@ function parsePositiveInteger(rawValue, fallback, name) {
   return parsed;
 }
 
+function parseNonNegativeInteger(rawValue, fallback, name) {
+  if (rawValue === undefined || rawValue === '') return fallback;
+  const parsed = Number.parseInt(rawValue, 10);
+  if (!Number.isInteger(parsed) || parsed < 0) {
+    throw new Error(`Invalid environment variable ${name}: expected a non-negative integer.`);
+  }
+  return parsed;
+}
+
 function parseBoolean(rawValue, fallback = false) {
   if (rawValue === undefined || rawValue === '') return fallback;
   const normalized = String(rawValue).trim().toLowerCase();
@@ -66,6 +75,11 @@ const authRateLimitMax = parsePositiveInteger(
   15,
   'AUTH_RATE_LIMIT_MAX'
 );
+const trustProxyHops = parseNonNegativeInteger(
+  process.env.TRUST_PROXY_HOPS,
+  nodeEnv === 'production' ? 1 : 0,
+  'TRUST_PROXY_HOPS'
+);
 
 const enableDemoFeatures = parseBoolean(process.env.ENABLE_DEMO_FEATURES, false);
 const mongoTransactionsEnabled = parseBoolean(
@@ -117,6 +131,7 @@ export const env = Object.freeze({
   cookieSameSite,
   cookieSecure,
   authRateLimitMax,
+  trustProxyHops,
   allowedOrigins,
   defaultReturnWindowDays,
   enableDemoFeatures,

@@ -126,6 +126,7 @@ export default function MyOrdersPage() {
           ) : (
             <form onSubmit={handleCreateDemoOrder} className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <select
+                aria-label="Select a seller product for demo order"
                 value={selectedProductId}
                 onChange={(e) => setSelectedProductId(e.target.value)}
                 className="rounded-sm border-2 border-border bg-surface px-3 py-2 text-sm focus:border-forest focus:outline-none"
@@ -138,6 +139,7 @@ export default function MyOrdersPage() {
               </select>
 
               <select
+                aria-label="Select simulated delivery date"
                 value={deliveredDaysAgo}
                 onChange={(e) => setDeliveredDaysAgo(e.target.value)}
                 className="rounded-sm border-2 border-border bg-surface px-3 py-2 text-sm focus:border-forest focus:outline-none"

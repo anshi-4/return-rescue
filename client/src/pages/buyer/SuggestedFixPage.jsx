@@ -300,6 +300,7 @@ export default function SuggestedFixPage() {
                         <div className="mt-4 space-y-3 border-t border-forest/20 pt-4">
                           <input
                             type="text"
+                            aria-label="Optional note for the seller"
                             value={note}
                             onChange={(e) => setNote(e.target.value)}
                             placeholder="Optional note for the seller..."

@@ -170,6 +170,7 @@ export default function RecoveryManagementPage() {
           className="tag-card grid grid-cols-1 gap-3 rounded-lg border-2 border-ink bg-surface p-5 sm:grid-cols-2 lg:grid-cols-5"
         >
           <select
+            aria-label="Select return for recovery record"
             value={newReturnId}
             onChange={(e) => setNewReturnId(e.target.value)}
             className="rounded-sm border-2 border-border bg-canvas px-3 py-2 text-xs lg:col-span-2"
@@ -182,6 +183,7 @@ export default function RecoveryManagementPage() {
           </select>
 
           <select
+            aria-label="Select circular recovery route"
             value={newRoute}
             onChange={(e) => setNewRoute(e.target.value)}
             className="rounded-sm border-2 border-border bg-canvas px-3 py-2 font-mono text-xs"
@@ -195,6 +197,7 @@ export default function RecoveryManagementPage() {
 
           <input
             type="number"
+            aria-label="Estimated recovered value in INR"
             step="0.01"
             min="0"
             value={recoveredRupees}
@@ -214,6 +217,7 @@ export default function RecoveryManagementPage() {
 
           <input
             type="number"
+            aria-label="Estimated handling cost in INR"
             step="0.01"
             min="0"
             value={costRupees}
@@ -223,6 +227,7 @@ export default function RecoveryManagementPage() {
           />
           <input
             type="text"
+            aria-label="Workshop note"
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder="Workshop note (optional)..."

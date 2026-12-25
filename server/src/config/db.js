@@ -7,6 +7,10 @@ const READY_STATE_LABELS = {
   3: 'disconnecting',
 };
 
+function redactDbMessage(message) {
+  return String(message || '').replace(/mongodb(?:\+srv)?:\/\/\S+/gi, 'mongodb://[REDACTED]');
+}
+
 export function getDatabaseStatus() {
   const readyState = mongoose.connection.readyState;
   return {
@@ -24,7 +28,7 @@ export async function connectDatabase(mongoUri) {
   }
 
   mongoose.connection.on('error', (err) => {
-    console.error('[db] MongoDB connection error:', err.message);
+    console.error('[db] MongoDB connection error:', redactDbMessage(err.message));
   });
 
   mongoose.connection.on('disconnected', () => {
@@ -39,7 +43,7 @@ export async function connectDatabase(mongoUri) {
     console.log(`[db] Connected to MongoDB database "${status.name}".`);
     return status;
   } catch (err) {
-    console.error('[db] Could not connect to MongoDB:', err.message);
+    console.error('[db] Could not connect to MongoDB:', redactDbMessage(err.message));
     return getDatabaseStatus();
   }
 }

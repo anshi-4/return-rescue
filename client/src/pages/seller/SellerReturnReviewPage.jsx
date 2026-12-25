@@ -412,6 +412,7 @@ export default function SellerReturnReviewPage() {
                   Seller Reason / Audit Note (Required for Approve, Reject &amp; Override)
                 </label>
                 <textarea
+                  aria-label="Seller reason or audit note"
                   rows={2}
                   value={reasonText}
                   onChange={(e) => setReasonText(e.target.value)}
@@ -476,6 +477,7 @@ export default function SellerReturnReviewPage() {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     <select
+                      aria-label="Verified condition after physical inspection"
                       value={verifiedCondition}
                       onChange={(e) => setVerifiedCondition(e.target.value)}
                       className="flex-1 rounded-sm border-2 border-border bg-surface px-3 py-2 text-xs focus:border-forest focus:outline-none"
@@ -517,6 +519,7 @@ export default function SellerReturnReviewPage() {
                   </p>
                   <div className="flex flex-wrap gap-2">
                     <select
+                      aria-label="Select override recovery route"
                       value={overrideRoute}
                       onChange={(e) => setOverrideRoute(e.target.value)}
                       className="rounded-sm border-2 border-border bg-canvas px-3 py-2 font-mono text-xs focus:border-forest focus:outline-none"

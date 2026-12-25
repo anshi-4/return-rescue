@@ -152,7 +152,8 @@ Rate limit: stricter window on `/decision/classify` to protect Gemini quota.
 | Method | Path | Role | Request Body / Query | Success Response (`data`) | Error Codes |
 |--------|------|------|----------------------|---------------------------|-------------|
 | `POST` | `/decision/evaluate` | `BUYER` or `SELLER` (owner) | `{ returnId }` **OR** preview payload `{ orderItemId, reason, answers?, safetyFlags?, reportedCondition }` *(server-computed; read-only preview when no `returnId`)* | `200` `{ eligibility, hasSafetyHazard, decision, explanation }` | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404` |
-| `POST` | `/decision/classify` | `BUYER` or `SELLER` (owner) | `{ returnId }` *(server fetches return description/images from DB; never lets AI set eligibility or status)* | `200` `{ assessment: AiAssessment, fallbackUsed: boolean }` *(returns `SKIPPED_SAFETY_HAZARD` notice if hazardous)* | `400`, `401`, `403 FORBIDDEN`, `404`, `429 RATE_LIMITED` |
+| `POST` | `/decision/classify` | `BUYER` or `SELLER` (owner) | `{ returnId }` *(server fetches non-PII return/product details; strips emails/phones; never lets AI set eligibility, refunds, or status)* | `200` `{ assessment: AiAssessment, fallbackUsed: boolean, disclosure: string }` *(returns `SKIPPED_SAFETY_HAZARD` notice if hazardous)* | `400`, `401`, `403 FORBIDDEN`, `404`, `429 RATE_LIMITED` |
+| `PATCH` | `/decision/assessments/:assessmentId/review` | `SELLER` (owner) | `{ acceptedBySeller: boolean, reviewNote?: string }` | `200` `{ assessment: AiAssessment }` *(marks `humanReviewed: true` + audit event)* | `400`, `401`, `403 FORBIDDEN`, `404` |
 
 ### 3.8 Recovery Workflows (`/recovery`)
 
@@ -173,7 +174,8 @@ All analytics are scoped strictly to `sellerId === req.user.id`. Responses inclu
 | `GET` | `/analytics/reasons` | `SELLER` | Query: `from?, to?` | `200` `{ items: [{ reason, count, percentage }] }` | `400`, `401`, `403 FORBIDDEN` |
 | `GET` | `/analytics/products` | `SELLER` | Query: `from?, to?, limit?` | `200` `{ items: [{ productId, name, orderItemCount, returnCount, returnRatePercent }] }` | `400`, `401`, `403 FORBIDDEN` |
 | `GET` | `/analytics/recovery` | `SELLER` | Query: `from?, to?` | `200` `{ routeDistribution, completedCounts: { EXCHANGE, TROUBLESHOOTING, RESALE, REPAIR, DONATION, RECYCLING }, failedCount, estimatedRecoveredPaise, estimatedCostPaise, isEstimate: true }` | `400`, `401`, `403 FORBIDDEN` |
-| `GET` | `/analytics/interventions` | `SELLER` | Query: `from?, to?` | `200` `{ suggestedCount, acceptedCount, declinedCount, completedSuccessfulCount, completedFailedCount, preventedReturnsCount, note }` | `400`, `401`, `403 FORBIDDEN` |
+| `GET` | `/analytics/interventions` | `SELLER` | Query: `from?, to?` | `200` `{ suggestedCount, acceptedCount, declinedCount, completedSuccessfulCount, completedFailedCount, preventedReturnsCount, labels, note }` | `400`, `401`, `403 FORBIDDEN` |
+| `GET` | `/analytics/river` | `SELLER` | Query: `from?, to?` | `200` `{ totalReturns, routes, pendingOrReview, rejectedOrCancelled, preventedCount, labels }` | `400`, `401`, `403 FORBIDDEN` |
 
 ---
 

@@ -11,9 +11,10 @@ import { errorHandler } from './middleware/errorHandler.js';
 export function createApp() {
   const app = express();
 
-  // Required on Render/Vercel proxy so rate limiting and secure cookies see HTTPS properly
-  if (env.isProduction) {
-    app.set('trust proxy', 1);
+  // Required behind Render / Vercel proxy so rate limiting and secure cookies see client IP & HTTPS.
+  // Use TRUST_PROXY_HOPS=2 when proxying Vercel rewrites -> Render -> Express.
+  if (env.isProduction || env.trustProxyHops > 0) {
+    app.set('trust proxy', env.trustProxyHops || 1);
   }
 
   // Security headers
