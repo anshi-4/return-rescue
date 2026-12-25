@@ -1,10 +1,15 @@
 import {
+  assessAndInspectReturn,
   cancelReturnRequest,
   createReturnRequest,
   getReturnDetails,
   getReturnTimeline,
   listBuyerReturns,
   listSellerReturns,
+  recordInterventionOutcome,
+  recordSellerDecision,
+  respondToIntervention,
+  updateReturnStatus,
 } from '../services/return.service.js';
 import { sendSuccess } from '../utils/response.js';
 
@@ -15,7 +20,9 @@ export async function handleCreateReturn(req, res, next) {
       res,
       {
         return: result.returnDoc,
+        decision: result.returnDoc.decision,
         eligibility: result.returnDoc.eligibility,
+        interventions: result.interventions,
         initialEvent: result.initialEvent,
       },
       201
@@ -67,6 +74,73 @@ export async function handleCancelReturn(req, res, next) {
       req.params.id,
       req.user._id,
       req.validatedBody.note
+    );
+    return sendSuccess(res, { return: updated }, 200);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function handleRespondIntervention(req, res, next) {
+  try {
+    const data = await respondToIntervention(
+      req.params.id,
+      req.params.interventionId,
+      req.user._id,
+      req.validatedBody
+    );
+    return sendSuccess(res, data, 200);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function handleInterventionOutcome(req, res, next) {
+  try {
+    const data = await recordInterventionOutcome(
+      req.params.id,
+      req.params.interventionId,
+      req.user._id,
+      req.validatedBody
+    );
+    return sendSuccess(res, data, 200);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function handleAssessReturn(req, res, next) {
+  try {
+    const data = await assessAndInspectReturn(
+      req.params.id,
+      req.user._id,
+      req.validatedBody
+    );
+    return sendSuccess(res, data, 200);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function handleSellerDecision(req, res, next) {
+  try {
+    const data = await recordSellerDecision(
+      req.params.id,
+      req.user._id,
+      req.validatedBody
+    );
+    return sendSuccess(res, data, 200);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function handleUpdateReturnStatus(req, res, next) {
+  try {
+    const updated = await updateReturnStatus(
+      req.params.id,
+      req.user._id,
+      req.validatedBody
     );
     return sendSuccess(res, { return: updated }, 200);
   } catch (err) {

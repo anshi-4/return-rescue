@@ -151,6 +151,10 @@ describe('Phase 3 Products, Demo Orders, Returns, Boundary Dates & Mocked Upload
         category: 'APPAREL',
         pricePaise: 149900,
         inventory: 12,
+        variants: [
+          { sku: 'KURTA-M', size: 'M', stock: 7 },
+          { sku: 'KURTA-L', size: 'L', stock: 5 },
+        ],
       });
 
     assert.equal(createRes.status, 201);

@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
-import { Clock, ShieldAlert, ArrowLeft, Ban } from 'lucide-react';
+import { Clock, ShieldAlert, ArrowLeft, Ban, Lightbulb } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
+import ProductPassport from '../../components/second-life/ProductPassport';
+import RouteMap from '../../components/second-life/RouteMap';
 import StatusStamp from '../../components/second-life/StatusStamp';
 import { EmptyState, ErrorState, LoadingState } from '../../components/second-life/FeedbackStates';
 import {
@@ -10,9 +12,10 @@ import {
   listMyReturnsRequest,
 } from '../../services/returnService';
 import { extractApiError } from '../../services/apiClient';
-import { formatInrFromPaise, formatUtcToIst } from '../../utils/formatters';
+import { formatUtcToIst } from '../../utils/formatters';
 
 const CANCELLABLE = ['REQUESTED', 'EXCEPTION_REVIEW', 'UNDER_REVIEW'];
+const VALID_ROUTES = ['EXCHANGE', 'TROUBLESHOOTING', 'RESALE', 'REPAIR', 'DONATION', 'RECYCLING'];
 
 export default function ReturnStatusPage() {
   const { id } = useParams();
@@ -60,135 +63,144 @@ export default function ReturnStatusPage() {
   };
 
   if (loading) {
-    return <LoadingState title="Loading return status…" description="Reading timeline events from MongoDB." />;
+    return (
+      <LoadingState
+        title="Loading return status…"
+        description="Reading ProductPassport details and immutable timeline events."
+      />
+    );
   }
 
   if (id && detail?.return) {
     const ret = detail.return;
     const events = detail.events || [];
     const canCancel = CANCELLABLE.includes(ret.status) && ret.isActive;
+    const routeKey = VALID_ROUTES.includes(ret.decision?.suggestedRoute)
+      ? ret.decision.suggestedRoute
+      : 'RESALE';
 
     return (
-      <div>
+      <div className="space-y-6">
         <PageHeader
-          badgeLabel={`Return Tag · ${ret.isDemo ? 'DEMO' : 'LIVE'}`}
+          badgeLabel={`Screen 6 · ${ret.isDemo ? 'DEMO' : 'LIVE'} Return Tag`}
           title={ret.productId?.name || 'Return Request'}
-          description={`Order ${ret.orderId?.orderNumber || ''} · Reason: ${ret.reason}`}
+          description={ret.decision?.explanation || `Reason: ${ret.reason}`}
           action={
-            <Link
-              to="/buyer/returns"
-              className="inline-flex items-center gap-1.5 rounded-sm border border-ink bg-surface px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink hover:bg-muted"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              All Returns
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to={`/buyer/returns/${ret._id}/suggested-fix`}
+                className="inline-flex items-center gap-1.5 rounded-sm border-2 border-forest bg-forest px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-surface hover:bg-forest-hover"
+              >
+                <Lightbulb className="h-3.5 w-3.5" />
+                Suggested Fix
+              </Link>
+              <Link
+                to="/buyer/returns"
+                className="inline-flex items-center gap-1.5 rounded-sm border border-ink bg-surface px-3.5 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink hover:bg-muted"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                All Returns
+              </Link>
+            </div>
           }
         />
 
         {errorMessage ? (
-          <div className="mb-5">
-            <ErrorState code="RETURN_ERROR" title="Action failed" message={errorMessage} />
+          <ErrorState code="RETURN_ERROR" title="Action failed" message={errorMessage} />
+        ) : null}
+
+        {/* Product Passport Tag */}
+        <ProductPassport
+          returnId={ret._id}
+          orderNumber={ret.orderId?.orderNumber || 'ORDER'}
+          productName={ret.productId?.name || 'Returned Item'}
+          variant={`Qty ${ret.quantity} · Reason: ${ret.reason}`}
+          category={ret.productId?.category || 'OTHER'}
+          pricePaise={ret.unitPricePaise * ret.quantity}
+          reportedCondition={ret.reportedCondition}
+          verifiedCondition={ret.verifiedCondition}
+          routeKey={routeKey}
+          status={ret.status}
+          windowEndsIst={
+            ret.eligibility?.windowEndsAt
+              ? formatUtcToIst(ret.eligibility.windowEndsAt)
+              : 'Not started'
+          }
+          safetyStatus={
+            ret.hasSafetyHazard
+              ? `Safety flagged (${ret.safetyFlags.join(', ')})`
+              : 'No hazard reported'
+          }
+          isDemo={Boolean(ret.isDemo)}
+        />
+
+        {ret.hasSafetyHazard ? (
+          <div className="flex items-start gap-2.5 rounded-lg border-2 border-terracotta bg-terracotta-soft p-4 text-sm text-ink">
+            <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-terracotta" />
+            <p>
+              <strong>Safety Lock:</strong> Troubleshooting is strictly disabled for this return.
+              The seller will review this directly.
+            </p>
           </div>
         ) : null}
 
-        <div className="tag-card mb-6 overflow-hidden rounded-lg border-2 border-ink bg-surface">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-paper-deep px-5 py-3">
-            <div>
-              <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
-                Return ID
-              </p>
-              <p className="font-mono text-sm font-semibold text-ink">{ret._id}</p>
-            </div>
-            <StatusStamp status={ret.status} subtext={ret.isActive ? 'ACTIVE' : 'INACTIVE'} />
-          </div>
+        {/* Second Life Line Transit Map */}
+        <RouteMap
+          selectedRoute={routeKey}
+          parcelCode={ret.orderId?.orderNumber || ret._id.slice(-8).toUpperCase()}
+          isDemo={Boolean(ret.isDemo)}
+        />
 
-          <div className="grid grid-cols-1 gap-6 p-5 sm:p-6 lg:grid-cols-2">
-            <dl className="space-y-3 text-xs">
-              <div className="flex justify-between gap-2 border-b border-border pb-2">
-                <dt className="text-ink-secondary">Amount (Full Qty {ret.quantity})</dt>
-                <dd className="font-mono font-semibold text-ink">
-                  {formatInrFromPaise(ret.unitPricePaise * ret.quantity)}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-2 border-b border-border pb-2">
-                <dt className="text-ink-secondary">Eligibility Status</dt>
-                <dd className="font-mono font-semibold text-ink">{ret.eligibility?.status}</dd>
-              </div>
-              <div className="flex justify-between gap-2 border-b border-border pb-2">
-                <dt className="text-ink-secondary">Window Ends (IST)</dt>
-                <dd className="font-mono text-ink">
-                  {ret.eligibility?.windowEndsAt
-                    ? formatUtcToIst(ret.eligibility.windowEndsAt)
-                    : 'Not started'}
-                </dd>
-              </div>
-              <div className="flex justify-between gap-2 border-b border-border pb-2">
-                <dt className="text-ink-secondary">Reported Condition</dt>
-                <dd className="font-mono text-ink">{ret.reportedCondition}</dd>
-              </div>
-              <div className="flex justify-between gap-2">
-                <dt className="text-ink-secondary">Safety Gate</dt>
-                <dd className="font-mono font-semibold text-ink">
-                  {ret.hasSafetyHazard ? `FLAGGED (${ret.safetyFlags.join(', ')})` : 'Clear'}
-                </dd>
-              </div>
-            </dl>
-
-            <div className="space-y-3">
-              {ret.hasSafetyHazard ? (
-                <div className="flex items-start gap-2 rounded-sm border-2 border-terracotta bg-terracotta-soft p-3 text-xs text-ink">
-                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-terracotta" />
-                  <p>
-                    Safety hazard reported. Troubleshooting is blocked; this return went directly
-                    to seller safety review.
-                  </p>
+        {/* Evidence Photos & Cancel Button */}
+        {(ret.images?.length > 0 || canCancel) && (
+          <div className="tag-card flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5">
+            {ret.images?.length > 0 ? (
+              <div>
+                <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Attached Photos ({ret.images.length}/3)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {ret.images.map((img) => (
+                    <a
+                      key={img.publicId}
+                      href={img.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="h-20 w-20 overflow-hidden rounded-sm border-2 border-ink bg-canvas"
+                    >
+                      <img src={img.url} alt="Return attachment" className="h-full w-full object-cover" />
+                    </a>
+                  ))}
                 </div>
-              ) : null}
-
-              <p className="rounded-sm border border-border bg-canvas p-3 text-xs leading-relaxed text-ink-secondary">
-                {ret.eligibility?.note}
+              </div>
+            ) : (
+              <p className="text-xs text-ink-secondary">
+                Changed your mind? Cancelling sets <code>isActive: false</code> so you can re-open
+                later under the 7-day rules.
               </p>
+            )}
 
-              {ret.images?.length > 0 ? (
-                <div>
-                  <p className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-                    Attached Photos ({ret.images.length}/3)
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {ret.images.map((img) => (
-                      <a
-                        key={img.publicId}
-                        href={img.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="h-20 w-20 overflow-hidden rounded-sm border-2 border-ink bg-canvas"
-                      >
-                        <img src={img.url} alt="Return attachment" className="h-full w-full object-cover" />
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              ) : null}
-
-              {canCancel ? (
-                <button
-                  type="button"
-                  onClick={handleCancel}
-                  disabled={cancelling}
-                  className="inline-flex items-center gap-2 rounded-sm border-2 border-ink bg-surface px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink hover:bg-muted disabled:opacity-60"
-                >
-                  <Ban className="h-3.5 w-3.5" />
-                  {cancelling ? 'Cancelling…' : 'Cancel Return (can re-open)'}
-                </button>
-              ) : null}
-            </div>
+            {canCancel ? (
+              <button
+                type="button"
+                onClick={handleCancel}
+                disabled={cancelling}
+                className="inline-flex items-center gap-2 rounded-sm border-2 border-ink bg-surface px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink hover:bg-muted disabled:opacity-60"
+              >
+                <Ban className="h-3.5 w-3.5" />
+                {cancelling ? 'Cancelling…' : 'Cancel Return (can re-open)'}
+              </button>
+            ) : null}
           </div>
-        </div>
+        )}
 
+        {/* Immutable Return Events Timeline */}
         <section className="tag-card rounded-lg border-2 border-border bg-surface p-5 sm:p-6">
           <div className="mb-4 flex items-center gap-2">
             <Clock className="h-4 w-4 text-forest" />
-            <h2 className="font-display text-lg font-semibold text-ink">Return Event Timeline</h2>
+            <h2 className="font-display text-lg font-semibold text-ink">
+              Immutable Status Timeline ({events.length})
+            </h2>
           </div>
           <ol className="space-y-4">
             {events.map((event) => (
@@ -215,7 +227,7 @@ export default function ReturnStatusPage() {
       <PageHeader
         badgeLabel="Screen 6 · Buyer Returns"
         title="Return Status & Timeline"
-        description="Track every return request, IST eligibility result, and status event."
+        description="Track every return passport, route suggestion, and immutable timeline event."
       />
 
       {errorMessage ? (
@@ -228,7 +240,7 @@ export default function ReturnStatusPage() {
         <EmptyState
           code="RET-00"
           title="No return requests yet"
-          description="When you submit a return from My Orders, its tag and timeline will appear here."
+          description="When you submit a return from My Orders, its passport and timeline will appear here."
         />
       ) : (
         <div className="space-y-3">
@@ -258,7 +270,7 @@ export default function ReturnStatusPage() {
                   {ret.productId?.name || 'Returned Product'}
                 </h2>
                 <p className="font-mono text-xs text-ink-secondary">
-                  {ret.reason} · {formatUtcToIst(ret.createdAt)}
+                  {ret.reason} · {ret.decision?.suggestedRoute || 'PENDING'} · {formatUtcToIst(ret.createdAt)}
                 </p>
               </div>
               <StatusStamp

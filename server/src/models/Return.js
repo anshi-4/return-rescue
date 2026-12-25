@@ -145,6 +145,20 @@ const returnSchema = new mongoose.Schema(
       enum: ['NOT_APPLICABLE', 'SIMULATED_PENDING', 'SIMULATED_COMPLETED'],
       default: 'NOT_APPLICABLE',
     },
+    sellerDecisionReason: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: null,
+    },
+    decidedAt: {
+      type: Date,
+      default: null,
+    },
+    closedAt: {
+      type: Date,
+      default: null,
+    },
     // Set to false ONLY when status becomes CANCELLED so buyers can re-open a return.
     isActive: {
       type: Boolean,

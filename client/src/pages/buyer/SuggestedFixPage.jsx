@@ -1,74 +1,359 @@
-import { Link, useParams } from 'react-router';
-import { Lightbulb, CheckCircle2, ArrowRight } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router';
+import {
+  CheckCircle2,
+  XCircle,
+  ArrowRight,
+  ShieldAlert,
+  Wrench,
+  ArrowLeftRight,
+} from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
-import PhaseBanner from '../../components/common/PhaseBanner';
-import Badge from '../../components/common/Badge';
+import RouteMap from '../../components/second-life/RouteMap';
+import RouteBadge from '../../components/second-life/RouteBadge';
+import StatusStamp from '../../components/second-life/StatusStamp';
+import { EmptyState, ErrorState, LoadingState } from '../../components/second-life/FeedbackStates';
+import {
+  getReturnDetailsRequest,
+  listMyReturnsRequest,
+  recordInterventionOutcomeRequest,
+  respondToInterventionRequest,
+} from '../../services/returnService';
+import { extractApiError } from '../../services/apiClient';
+
+const VALID_ROUTE_KEYS = [
+  'EXCHANGE',
+  'TROUBLESHOOTING',
+  'RESALE',
+  'REPAIR',
+  'DONATION',
+  'RECYCLING',
+];
 
 export default function SuggestedFixPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
+
+  const [returnsList, setReturnsList] = useState([]);
+  const [selectedId, setSelectedId] = useState(id || '');
+  const [detail, setDetail] = useState(null);
+  const [note, setNote] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
+
+  const loadListAndDetail = useCallback(async (targetId) => {
+    setLoading(true);
+    setErrorMessage('');
+    try {
+      const listData = await listMyReturnsRequest({ limit: 50 });
+      const items = listData.items || [];
+      setReturnsList(items);
+
+      const resolvedId = targetId || items[0]?._id || '';
+      setSelectedId(resolvedId);
+
+      if (resolvedId) {
+        const fetched = await getReturnDetailsRequest(resolvedId);
+        setDetail(fetched);
+      } else {
+        setDetail(null);
+      }
+    } catch (err) {
+      setErrorMessage(extractApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadListAndDetail(id || '');
+  }, [id, loadListAndDetail]);
+
+  const handleSelectReturn = async (nextId) => {
+    setSelectedId(nextId);
+    setNote('');
+    setErrorMessage('');
+    if (!nextId) return;
+    setLoading(true);
+    try {
+      const fetched = await getReturnDetailsRequest(nextId);
+      setDetail(fetched);
+    } catch (err) {
+      setErrorMessage(extractApiError(err));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleRespond = async (interventionId, response) => {
+    if (!detail?.return?._id) return;
+    setBusy(true);
+    setErrorMessage('');
+    try {
+      await respondToInterventionRequest(detail.return._id, interventionId, {
+        response,
+        note: note.trim(),
+      });
+      setNote('');
+      const refreshed = await getReturnDetailsRequest(detail.return._id);
+      setDetail(refreshed);
+    } catch (err) {
+      setErrorMessage(extractApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleOutcome = async (interventionId, successful) => {
+    if (!detail?.return?._id) return;
+    setBusy(true);
+    setErrorMessage('');
+    try {
+      await recordInterventionOutcomeRequest(detail.return._id, interventionId, {
+        successful,
+        note: note.trim(),
+      });
+      setNote('');
+      if (successful) {
+        navigate(`/buyer/returns/${detail.return._id}`);
+        return;
+      }
+      const refreshed = await getReturnDetailsRequest(detail.return._id);
+      setDetail(refreshed);
+    } catch (err) {
+      setErrorMessage(extractApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (loading) {
+    return (
+      <LoadingState
+        title="Checking suggested options…"
+        description="Reading the deterministic decision rule output and your active interventions."
+      />
+    );
+  }
+
+  const ret = detail?.return;
+  const latestIntervention = detail?.interventions?.[0] || null;
+  const routeKey = VALID_ROUTE_KEYS.includes(ret?.decision?.suggestedRoute)
+    ? ret.decision.suggestedRoute
+    : 'RESALE';
 
   return (
-    <div>
+    <div className="space-y-6">
       <PageHeader
-        badgeLabel="Screen 5 · Buyer Placeholder"
+        badgeLabel="Screen 5 · Suggested Fix"
         title="Suggested Fix & Alternatives"
-        description={
-          id
-            ? `Reviewing suggested options for return "${id}".`
-            : 'See why a troubleshooting or exchange option was suggested—you can always decline and continue your return.'
-        }
+        description="Accept or decline any suggested option freely—declining never takes away your return rights."
       />
 
-      <PhaseBanner text="Placeholder screen: deterministic rules (Phase 4) and optional Gemini suggestions (Phase 5) will populate this page." />
+      {errorMessage ? (
+        <ErrorState code="INTERVENTION_ERROR" title="Could not update suggestion" message={errorMessage} />
+      ) : null}
 
-      <div className="max-w-3xl space-y-5">
-        <section className="rounded-2xl border border-border bg-surface p-5 sm:p-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="sage">Proposed Alternative</Badge>
-            <Badge variant="neutral">Rule Engine Preview</Badge>
-          </div>
-          <div className="mt-4 flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sage text-sage-ink">
-              <Lightbulb className="h-5 w-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-semibold text-ink">
-                Why this option would be suggested
-              </h2>
-              <p className="mt-1 text-sm text-ink-secondary">
-                Every suggestion includes a transparent plain-English explanation based on return
-                reason, stock availability, safety check, and the 7-day return window.
-              </p>
-            </div>
-          </div>
-
-          <div className="mt-5 rounded-xl border border-border bg-canvas p-4 text-sm text-ink-secondary">
-            <p className="font-medium text-ink">Example: Wrong size exchange</p>
-            <p className="mt-1 text-xs">
-              If your requested size is in stock, Return Rescue offers an exchange first. If out of
-              stock, it moves directly to seller review.
-            </p>
-          </div>
-
-          <div className="mt-5 flex flex-col gap-2.5 sm:flex-row">
-            <button
-              type="button"
-              disabled
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-forest px-4 py-2.5 text-sm font-medium text-surface opacity-60 cursor-not-allowed"
+      {returnsList.length === 0 ? (
+        <EmptyState
+          code="FIX-00"
+          title="No return requests yet"
+          description="Submit a return from My Orders to see rule-based suggestions and plain-English reasons."
+          actionLabel="Go to My Orders"
+          onAction={() => navigate('/buyer/orders')}
+        />
+      ) : (
+        <>
+          {/* Return Selector */}
+          <div className="tag-card flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-4">
+            <label
+              htmlFor="select-return-fix"
+              className="font-mono text-[11px] font-semibold uppercase tracking-wider text-ink-muted"
             >
-              <CheckCircle2 className="h-4 w-4" />
-              Accept Option (Phase 4)
-            </button>
-            <Link
-              to="/buyer/returns"
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-canvas px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-muted"
+              Viewing Return Tag
+            </label>
+            <select
+              id="select-return-fix"
+              value={selectedId}
+              onChange={(e) => handleSelectReturn(e.target.value)}
+              className="w-full max-w-md rounded-sm border-2 border-border bg-canvas px-3 py-2 text-sm focus:border-forest focus:outline-none"
             >
-              Decline &amp; Continue Return
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+              {returnsList.map((item) => (
+                <option key={item._id} value={item._id}>
+                  {item.orderId?.orderNumber || item._id.slice(-8)} · {item.productId?.name || 'Product'} ({item.status})
+                </option>
+              ))}
+            </select>
           </div>
-        </section>
-      </div>
+
+          {ret ? (
+            <>
+              {/* Decision Explanation Card */}
+              <section className="tag-card overflow-hidden rounded-lg border-2 border-ink bg-surface">
+                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-paper-deep px-5 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-xs font-semibold text-ink">
+                      {ret.decision?.ruleId || 'PENDING_EVALUATION'}
+                    </span>
+                    {ret.decision?.isProposal ? (
+                      <span className="rounded-sm border border-ochre bg-ochre-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase text-ochre">
+                        Proposal Only
+                      </span>
+                    ) : null}
+                    {ret.isDemo ? (
+                      <span className="rounded-sm border border-ochre bg-ochre-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-ochre">
+                        DEMO
+                      </span>
+                    ) : null}
+                  </div>
+                  <StatusStamp status={ret.status} size="sm" />
+                </div>
+
+                <div className="space-y-4 p-5 sm:p-6">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    {VALID_ROUTE_KEYS.includes(ret.decision?.suggestedRoute) ? (
+                      <RouteBadge routeKey={ret.decision.suggestedRoute} solid />
+                    ) : (
+                      <span className="rounded-sm border border-ink bg-paper-deep px-2.5 py-1 font-mono text-xs font-semibold text-ink">
+                        {ret.decision?.suggestedRoute || 'SELLER_REVIEW'}
+                      </span>
+                    )}
+                    <span className="text-xs text-ink-muted">
+                      Why this route was suggested:
+                    </span>
+                  </div>
+
+                  <p className="text-sm leading-relaxed text-ink">
+                    {ret.decision?.explanation ||
+                      'Your return is awaiting review. No suggestion has been locked in.'}
+                  </p>
+
+                  {ret.hasSafetyHazard ? (
+                    <div className="flex items-start gap-2.5 rounded-sm border-2 border-terracotta bg-terracotta-soft p-4 text-xs text-ink">
+                      <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-terracotta" />
+                      <div>
+                        <p className="font-semibold text-terracotta">
+                          Safety Lock Active ({ret.safetyFlags.join(', ')})
+                        </p>
+                        <p className="mt-1">
+                          For your safety, troubleshooting is strictly blocked. Please do not use
+                          or charge the item; the seller will review your return directly.
+                        </p>
+                      </div>
+                    </div>
+                  ) : null}
+
+                  {/* Active Intervention Box */}
+                  {latestIntervention && !ret.hasSafetyHazard ? (
+                    <div className="rounded-lg border-2 border-forest bg-sage-soft/50 p-4 sm:p-5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          {latestIntervention.type === 'EXCHANGE' ? (
+                            <ArrowLeftRight className="h-4 w-4 text-forest" />
+                          ) : (
+                            <Wrench className="h-4 w-4 text-forest" />
+                          )}
+                          <h3 className="font-display text-lg font-semibold text-ink">
+                            Suggested {latestIntervention.type}
+                          </h3>
+                        </div>
+                        <StatusStamp status={latestIntervention.status} size="sm" />
+                      </div>
+
+                      <p className="mt-2 text-sm text-ink-secondary">
+                        {latestIntervention.description}
+                      </p>
+
+                      {latestIntervention.steps?.length > 0 ? (
+                        <ol className="mt-3 list-decimal space-y-1.5 pl-5 text-xs text-ink">
+                          {latestIntervention.steps.map((step, i) => (
+                            <li key={i}>{step}</li>
+                          ))}
+                        </ol>
+                      ) : null}
+
+                      {(latestIntervention.status === 'SUGGESTED' ||
+                        latestIntervention.status === 'ACCEPTED') && (
+                        <div className="mt-4 space-y-3 border-t border-forest/20 pt-4">
+                          <input
+                            type="text"
+                            value={note}
+                            onChange={(e) => setNote(e.target.value)}
+                            placeholder="Optional note for the seller..."
+                            className="w-full rounded-sm border border-border bg-surface px-3 py-2 text-xs focus:border-forest focus:outline-none"
+                          />
+
+                          {latestIntervention.status === 'SUGGESTED' ? (
+                            <div className="flex flex-wrap gap-2.5">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleRespond(latestIntervention._id, 'ACCEPTED')}
+                                className="inline-flex items-center gap-1.5 rounded-sm border-2 border-forest bg-forest px-4 py-2 text-xs font-semibold text-surface hover:bg-forest-hover disabled:opacity-60"
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
+                                Accept &amp; Try Option
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleRespond(latestIntervention._id, 'DECLINED')}
+                                className="inline-flex items-center gap-1.5 rounded-sm border-2 border-ink bg-surface px-4 py-2 text-xs font-semibold text-ink hover:bg-muted disabled:opacity-60"
+                              >
+                                <XCircle className="h-4 w-4" />
+                                Decline &amp; Continue Return
+                              </button>
+                            </div>
+                          ) : (
+                            <div className="flex flex-wrap gap-2.5">
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleOutcome(latestIntervention._id, true)}
+                                className="inline-flex items-center gap-1.5 rounded-sm border-2 border-forest bg-forest px-4 py-2 text-xs font-semibold text-surface hover:bg-forest-hover disabled:opacity-60"
+                              >
+                                <CheckCircle2 className="h-4 w-4" />
+                                This Fixed My Issue (Close)
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleOutcome(latestIntervention._id, false)}
+                                className="inline-flex items-center gap-1.5 rounded-sm border-2 border-terracotta bg-surface px-4 py-2 text-xs font-semibold text-terracotta hover:bg-terracotta-soft disabled:opacity-60"
+                              >
+                                <XCircle className="h-4 w-4" />
+                                Still Not Resolved (Continue Return)
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : null}
+
+                  <div className="flex flex-wrap gap-3 pt-1">
+                    <Link
+                      to={`/buyer/returns/${ret._id}`}
+                      className="inline-flex items-center gap-1.5 rounded-sm border border-ink bg-canvas px-4 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink hover:bg-muted"
+                    >
+                      Open Status &amp; Timeline
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                </div>
+              </section>
+
+              {/* Visual Transit Line */}
+              <RouteMap
+                selectedRoute={routeKey}
+                parcelCode={ret.orderId?.orderNumber || ret._id.slice(-8).toUpperCase()}
+                isDemo={Boolean(ret.isDemo)}
+              />
+            </>
+          ) : null}
+        </>
+      )}
     </div>
   );
 }

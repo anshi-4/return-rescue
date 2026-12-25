@@ -2,8 +2,10 @@ import mongoose from 'mongoose';
 import {
   ALLOWED_IMAGE_MIMES,
   MAX_RETURN_IMAGES,
+  RECOVERY_ROUTES,
   REPORTED_CONDITIONS,
   RETURN_REASONS,
+  RETURN_STATUSES,
   SAFETY_FLAGS,
 } from '../config/constants.js';
 import { ApiError } from '../utils/ApiError.js';
@@ -237,6 +239,142 @@ export function validateCancelReturn(req, _res, next) {
   const rawNote = req.body?.note;
   req.validatedBody = {
     note: typeof rawNote === 'string' ? rawNote.trim().slice(0, 500) : '',
+  };
+  return next();
+}
+
+export function validateInterventionResponse(req, _res, next) {
+  const response = req.body?.response;
+  if (response !== 'ACCEPTED' && response !== 'DECLINED') {
+    return next(
+      new ApiError(400, 'VALIDATION_ERROR', 'response must be either ACCEPTED or DECLINED.')
+    );
+  }
+  const rawNote = req.body?.note;
+  req.validatedBody = {
+    response,
+    note: typeof rawNote === 'string' ? rawNote.trim().slice(0, 500) : '',
+  };
+  return next();
+}
+
+export function validateInterventionOutcome(req, _res, next) {
+  const successful = req.body?.successful;
+  if (typeof successful !== 'boolean') {
+    return next(
+      new ApiError(400, 'VALIDATION_ERROR', 'successful must be a boolean (true or false).')
+    );
+  }
+  const rawNote = req.body?.note;
+  req.validatedBody = {
+    successful,
+    note: typeof rawNote === 'string' ? rawNote.trim().slice(0, 500) : '',
+  };
+  return next();
+}
+
+export function validateAssessReturn(req, _res, next) {
+  const verifiedCondition = req.body?.verifiedCondition;
+  if (!REPORTED_CONDITIONS.includes(verifiedCondition)) {
+    return next(
+      new ApiError(
+        400,
+        'VALIDATION_ERROR',
+        `verifiedCondition must be one of: ${REPORTED_CONDITIONS.join(', ')}.`
+      )
+    );
+  }
+  const rawNote = req.body?.note;
+  req.validatedBody = {
+    verifiedCondition,
+    note: typeof rawNote === 'string' ? rawNote.trim().slice(0, 500) : '',
+  };
+  return next();
+}
+
+export function validateSellerDecision(req, _res, next) {
+  const action = req.body?.action;
+  if (!['APPROVE', 'REJECT', 'MODIFY_ROUTE'].includes(action)) {
+    return next(
+      new ApiError(
+        400,
+        'VALIDATION_ERROR',
+        'action must be one of: APPROVE, REJECT, or MODIFY_ROUTE.'
+      )
+    );
+  }
+
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!reason || reason.length < 3 || reason.length > 1000) {
+    return next(
+      new ApiError(
+        400,
+        'VALIDATION_ERROR',
+        'A plain-English reason (3–1000 characters) is required for every seller decision.'
+      )
+    );
+  }
+
+  const suggestedRoute = req.body?.suggestedRoute;
+  if (suggestedRoute !== undefined && suggestedRoute !== null && suggestedRoute !== '') {
+    if (!Object.values(RECOVERY_ROUTES).includes(suggestedRoute)) {
+      return next(
+        new ApiError(
+          400,
+          'VALIDATION_ERROR',
+          `suggestedRoute must be one of: ${Object.values(RECOVERY_ROUTES).join(', ')}.`
+        )
+      );
+    }
+  }
+
+  if (action === 'MODIFY_ROUTE' && !suggestedRoute) {
+    return next(
+      new ApiError(400, 'VALIDATION_ERROR', 'suggestedRoute is required when action is MODIFY_ROUTE.')
+    );
+  }
+
+  req.validatedBody = {
+    action,
+    suggestedRoute: suggestedRoute || null,
+    reason,
+  };
+  return next();
+}
+
+export function validateStatusUpdate(req, _res, next) {
+  const newStatus = req.body?.newStatus;
+  if (!Object.values(RETURN_STATUSES).includes(newStatus)) {
+    return next(
+      new ApiError(
+        400,
+        'VALIDATION_ERROR',
+        `newStatus must be one of: ${Object.values(RETURN_STATUSES).join(', ')}.`
+      )
+    );
+  }
+
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim().slice(0, 1000) : '';
+  if (!note) {
+    return next(
+      new ApiError(400, 'VALIDATION_ERROR', 'A note is required when updating return status.')
+    );
+  }
+
+  const refundStatus = req.body?.refundStatus;
+  if (
+    refundStatus !== undefined &&
+    !['NOT_APPLICABLE', 'SIMULATED_PENDING', 'SIMULATED_COMPLETED'].includes(refundStatus)
+  ) {
+    return next(
+      new ApiError(400, 'VALIDATION_ERROR', 'Invalid refundStatus value.')
+    );
+  }
+
+  req.validatedBody = {
+    newStatus,
+    note,
+    refundStatus: refundStatus || undefined,
   };
   return next();
 }

@@ -5,6 +5,8 @@ import productRouter from './product.route.js';
 import orderRouter from './order.route.js';
 import uploadRouter from './upload.route.js';
 import returnRouter from './return.route.js';
+import decisionRouter from './decision.route.js';
+import recoveryRouter from './recovery.route.js';
 
 const router = Router();
 
@@ -14,5 +16,7 @@ router.use('/products', productRouter);
 router.use('/orders', orderRouter);
 router.use('/uploads', uploadRouter);
 router.use('/returns', returnRouter);
+router.use('/decision', decisionRouter);
+router.use('/recovery', recoveryRouter);
 
 export default router;
