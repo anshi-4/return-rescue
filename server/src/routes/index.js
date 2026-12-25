@@ -7,6 +7,7 @@ import uploadRouter from './upload.route.js';
 import returnRouter from './return.route.js';
 import decisionRouter from './decision.route.js';
 import recoveryRouter from './recovery.route.js';
+import analyticsRouter from './analytics.route.js';
 
 const router = Router();
 
@@ -18,5 +19,6 @@ router.use('/uploads', uploadRouter);
 router.use('/returns', returnRouter);
 router.use('/decision', decisionRouter);
 router.use('/recovery', recoveryRouter);
+router.use('/analytics', analyticsRouter);
 
 export default router;
