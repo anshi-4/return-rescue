@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ShieldAlert, CheckCircle2, XCircle, ClipboardCheck, PackageCheck, RefreshCw } from 'lucide-react';
+import { ShieldAlert, CheckCircle2, XCircle, ClipboardCheck, PackageCheck, RefreshCw, Sparkles } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
 import RouteBadge from '../../components/second-life/RouteBadge';
 import StatusStamp from '../../components/second-life/StatusStamp';
 import { EmptyState, ErrorState, LoadingState } from '../../components/second-life/FeedbackStates';
 import {
+  classifyReturnWithAiRequest,
+  reviewAiAssessmentRequest,
+} from '../../services/aiService';
+import {
   assessReturnRequest,
+  getReturnDetailsRequest,
   listSellerReturnsRequest,
   recordSellerDecisionRequest,
   updateReturnStatusRequest,
@@ -37,6 +42,8 @@ export default function SellerReturnReviewPage() {
   const [reasonText, setReasonText] = useState('');
   const [overrideRoute, setOverrideRoute] = useState('REPAIR');
   const [verifiedCondition, setVerifiedCondition] = useState('UNOPENED');
+  const [latestAi, setLatestAi] = useState(null);
+  const [aiBusy, setAiBusy] = useState(false);
 
   const loadReturns = useCallback(async () => {
     setLoading(true);
@@ -64,6 +71,59 @@ export default function SellerReturnReviewPage() {
   useEffect(() => {
     loadReturns();
   }, [loadReturns]);
+
+  useEffect(() => {
+    if (!selected?._id) {
+      setLatestAi(null);
+      return;
+    }
+    let active = true;
+    getReturnDetailsRequest(selected._id)
+      .then((d) => {
+        if (active) setLatestAi(d.latestAiAssessment || null);
+      })
+      .catch(() => {
+        if (active) setLatestAi(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selected?._id]);
+
+  const handleRunAi = async () => {
+    if (!selected?._id) return;
+    setAiBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      const res = await classifyReturnWithAiRequest(selected._id);
+      setLatestAi(res.assessment);
+      setNotice(res.disclosure || 'AI assessment recorded.');
+    } catch (err) {
+      setErrorMessage(extractApiError(err));
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const handleReviewAi = async (acceptedBySeller) => {
+    if (!latestAi?._id) return;
+    setAiBusy(true);
+    setErrorMessage('');
+    setNotice('');
+    try {
+      const updated = await reviewAiAssessmentRequest(latestAi._id, {
+        acceptedBySeller,
+        reviewNote: reasonText.trim(),
+      });
+      setLatestAi(updated);
+      setNotice(`AI assessment marked reviewed (${acceptedBySeller ? 'accepted' : 'dismissed'}).`);
+    } catch (err) {
+      setErrorMessage(extractApiError(err));
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const runAction = async (fn, successMsg) => {
     setBusy(true);
@@ -273,6 +333,77 @@ export default function SellerReturnReviewPage() {
                 <p className="leading-relaxed text-ink-secondary">
                   {selected.decision?.explanation || 'No decision recorded yet.'}
                 </p>
+              </div>
+
+              {/* AI Advisory Review Panel */}
+              <div className="space-y-3 rounded-sm border border-border bg-canvas p-4 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <Sparkles className="h-4 w-4 text-forest" />
+                    <span className="font-semibold text-ink">AI Assessment (Advisory Only)</span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={aiBusy}
+                    onClick={handleRunAi}
+                    className="rounded-sm border border-ink bg-surface px-3 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider text-ink hover:bg-muted disabled:opacity-50"
+                  >
+                    {aiBusy ? 'Running…' : 'Run AI Assist'}
+                  </button>
+                </div>
+
+                {latestAi ? (
+                  <div className="space-y-2 border-t border-border pt-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded-sm border border-ink bg-paper-deep px-2 py-0.5 font-mono text-[10px] font-semibold text-ink">
+                        {latestAi.model} · {latestAi.status}
+                      </span>
+                      {latestAi.confidence !== null && latestAi.confidence !== undefined ? (
+                        <span className="font-mono text-[10px] text-ink-muted">
+                          Confidence (advisory): {Math.round(latestAi.confidence * 100)}%
+                        </span>
+                      ) : null}
+                      {latestAi.humanReviewed ? (
+                        <span className="rounded-sm border border-forest bg-sage-soft px-2 py-0.5 font-mono text-[10px] font-semibold text-forest">
+                          Reviewed ({latestAi.acceptedBySeller ? 'Accepted' : 'Dismissed'})
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="text-ink-secondary">{latestAi.summary}</p>
+                    {latestAi.imageObservations?.length > 0 ? (
+                      <ul className="list-disc space-y-0.5 pl-4 text-ink-secondary">
+                        {latestAi.imageObservations.map((obs, i) => (
+                          <li key={i}>{obs}</li>
+                        ))}
+                      </ul>
+                    ) : null}
+                    {!latestAi.humanReviewed ? (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={aiBusy}
+                          onClick={() => handleReviewAi(true)}
+                          className="rounded-sm border border-forest bg-forest px-3 py-1 font-mono text-[10px] font-semibold uppercase text-surface hover:bg-forest-hover disabled:opacity-50"
+                        >
+                          Mark Reviewed · Useful
+                        </button>
+                        <button
+                          type="button"
+                          disabled={aiBusy}
+                          onClick={() => handleReviewAi(false)}
+                          className="rounded-sm border border-ink bg-surface px-3 py-1 font-mono text-[10px] font-semibold uppercase text-ink hover:bg-muted disabled:opacity-50"
+                        >
+                          Mark Reviewed · Dismiss
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-ink-muted">
+                    No AI assessment recorded yet. Click Run AI Assist to request a PII-free
+                    summary and preliminary image note.
+                  </p>
+                )}
               </div>
 
               {/* Required Reason Input */}

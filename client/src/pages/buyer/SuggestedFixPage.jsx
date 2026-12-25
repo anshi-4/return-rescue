@@ -7,12 +7,14 @@ import {
   ShieldAlert,
   Wrench,
   ArrowLeftRight,
+  Sparkles,
 } from 'lucide-react';
 import PageHeader from '../../components/common/PageHeader';
 import RouteMap from '../../components/second-life/RouteMap';
 import RouteBadge from '../../components/second-life/RouteBadge';
 import StatusStamp from '../../components/second-life/StatusStamp';
 import { EmptyState, ErrorState, LoadingState } from '../../components/second-life/FeedbackStates';
+import { classifyReturnWithAiRequest } from '../../services/aiService';
 import {
   getReturnDetailsRequest,
   listMyReturnsRequest,
@@ -40,6 +42,8 @@ export default function SuggestedFixPage() {
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiDisclosure, setAiDisclosure] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
 
   const loadListAndDetail = useCallback(async (targetId) => {
@@ -128,6 +132,23 @@ export default function SuggestedFixPage() {
     }
   };
 
+  const handleRunAiAssist = async () => {
+    if (!detail?.return?._id) return;
+    setAiBusy(true);
+    setErrorMessage('');
+    setAiDisclosure('');
+    try {
+      const res = await classifyReturnWithAiRequest(detail.return._id);
+      setAiDisclosure(res.disclosure || '');
+      const refreshed = await getReturnDetailsRequest(detail.return._id);
+      setDetail(refreshed);
+    } catch (err) {
+      setErrorMessage(extractApiError(err));
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
   if (loading) {
     return (
       <LoadingState
@@ -139,6 +160,7 @@ export default function SuggestedFixPage() {
 
   const ret = detail?.return;
   const latestIntervention = detail?.interventions?.[0] || null;
+  const latestAi = detail?.latestAiAssessment || null;
   const routeKey = VALID_ROUTE_KEYS.includes(ret?.decision?.suggestedRoute)
     ? ret.decision.suggestedRoute
     : 'RESALE';
@@ -331,6 +353,78 @@ export default function SuggestedFixPage() {
                       )}
                     </div>
                   ) : null}
+
+                  {/* Optional AI Advisory Panel (with clear buyer transparency) */}
+                  <div className="rounded-lg border border-border bg-canvas p-4 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="h-4 w-4 text-forest" />
+                        <h3 className="text-sm font-semibold text-ink">
+                          AI-Assisted Summary (Advisory Only)
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={aiBusy || ret.hasSafetyHazard}
+                        onClick={handleRunAiAssist}
+                        className="rounded-sm border border-ink bg-surface px-3 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-ink hover:bg-muted disabled:opacity-50"
+                      >
+                        {aiBusy
+                          ? 'Analyzing…'
+                          : ret.hasSafetyHazard
+                            ? 'Blocked (Safety Lock)'
+                            : 'Get AI Summary'}
+                      </button>
+                    </div>
+
+                    <p className="text-[11px] text-ink-muted">
+                      No names or emails are sent to AI. AI never decides eligibility, refunds, or
+                      rejections—business rules and human review stay in charge.
+                    </p>
+
+                    {aiDisclosure ? (
+                      <p className="rounded-sm border border-forest/30 bg-sage-soft px-3 py-2 text-xs text-forest">
+                        {aiDisclosure}
+                      </p>
+                    ) : null}
+
+                    {latestAi ? (
+                      <div className="space-y-2 border-t border-border pt-3 text-xs">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-sm border border-ink bg-paper-deep px-2 py-0.5 font-mono text-[10px] font-semibold text-ink">
+                            {latestAi.usedAi ? `AI USED · ${latestAi.model}` : `RULE FALLBACK · ${latestAi.status}`}
+                          </span>
+                          {latestAi.suggestedRoute ? (
+                            <span className="font-mono text-[10px] text-ink-secondary">
+                              Suggested route: {latestAi.suggestedRoute}
+                            </span>
+                          ) : null}
+                        </div>
+                        {latestAi.summary ? (
+                          <p className="text-ink-secondary">{latestAi.summary}</p>
+                        ) : null}
+                        {!ret.hasSafetyHazard && latestAi.troubleshootingSuggestions?.length > 0 ? (
+                          <ul className="list-disc space-y-1 pl-5 text-ink">
+                            {latestAi.troubleshootingSuggestions.map((step, i) => (
+                              <li key={i}>{step}</li>
+                            ))}
+                          </ul>
+                        ) : null}
+                        {latestAi.imageObservations?.length > 0 ? (
+                          <div className="rounded-sm border border-ochre/40 bg-ochre-soft/40 p-2.5">
+                            <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-ochre">
+                              Preliminary Photo Notes (Human inspection required)
+                            </p>
+                            <ul className="mt-1 list-disc space-y-0.5 pl-4 text-ink-secondary">
+                              {latestAi.imageObservations.map((obs, i) => (
+                                <li key={i}>{obs}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
+                  </div>
 
                   <div className="flex flex-wrap gap-3 pt-1">
                     <Link

@@ -30,3 +30,18 @@ export const uploadRateLimiter = rateLimit({
     },
   },
 });
+
+export const aiRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many AI assessment requests. Please wait a few minutes; rule-based guidance remains available.',
+    },
+  },
+});

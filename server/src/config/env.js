@@ -78,6 +78,14 @@ const cloudinaryCloudName = (process.env.CLOUDINARY_CLOUD_NAME || '').trim();
 const cloudinaryApiKey = (process.env.CLOUDINARY_API_KEY || '').trim();
 const cloudinaryApiSecret = (process.env.CLOUDINARY_API_SECRET || '').trim();
 
+const geminiApiKey = (process.env.GEMINI_API_KEY || '').trim();
+const geminiModel = (process.env.GEMINI_MODEL || 'gemini-2.5-flash').trim();
+const geminiTimeoutMs = parsePositiveInteger(process.env.GEMINI_TIMEOUT_MS, 8000, 'GEMINI_TIMEOUT_MS');
+const geminiMaxRetries = Math.min(
+  3,
+  Math.max(0, Number.parseInt(process.env.GEMINI_MAX_RETRIES ?? '1', 10) || 0)
+);
+
 if (nodeEnv === 'production') {
   if (!mongoUri) {
     throw new Error('MONGODB_URI is required when NODE_ENV=production.');
@@ -116,4 +124,8 @@ export const env = Object.freeze({
   cloudinaryCloudName,
   cloudinaryApiKey,
   cloudinaryApiSecret,
+  geminiApiKey,
+  geminiModel,
+  geminiTimeoutMs,
+  geminiMaxRetries,
 });

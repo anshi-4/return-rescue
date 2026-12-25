@@ -4,6 +4,7 @@ import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
 import { Return } from '../models/Return.js';
 import { checkVariantStock, evaluateDecision } from '../services/decisionEngine.service.js';
+import { classifyReturnWithAi, reviewAiAssessment } from '../services/ai.service.js';
 import { ApiError } from '../utils/ApiError.js';
 import { evaluateReturnEligibility } from '../utils/eligibility.util.js';
 import { detectSafetyHazards } from '../utils/hazard.util.js';
@@ -122,6 +123,47 @@ export async function handleEvaluateDecision(req, res, next) {
       },
       200
     );
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function handleClassifyReturn(req, res, next) {
+  try {
+    const returnId = req.body?.returnId;
+    if (typeof returnId !== 'string' || !mongoose.Types.ObjectId.isValid(returnId)) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Valid returnId is required.');
+    }
+
+    const result = await classifyReturnWithAi(returnId, req.user);
+    return sendSuccess(res, result, 200);
+  } catch (err) {
+    return next(err);
+  }
+}
+
+export async function handleReviewAiAssessment(req, res, next) {
+  try {
+    const { assessmentId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(assessmentId)) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid assessmentId.');
+    }
+
+    const acceptedBySeller = req.body?.acceptedBySeller;
+    if (typeof acceptedBySeller !== 'boolean') {
+      throw new ApiError(
+        400,
+        'VALIDATION_ERROR',
+        'acceptedBySeller must be a boolean (true or false).'
+      );
+    }
+
+    const reviewNote = typeof req.body?.reviewNote === 'string' ? req.body.reviewNote : '';
+    const assessment = await reviewAiAssessment(assessmentId, req.user._id, {
+      acceptedBySeller,
+      reviewNote,
+    });
+    return sendSuccess(res, { assessment }, 200);
   } catch (err) {
     return next(err);
   }

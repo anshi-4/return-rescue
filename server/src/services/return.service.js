@@ -1,5 +1,6 @@
 import { env } from '../config/env.js';
 import { RETURN_REASONS, RETURN_STATUSES, ROUTE_STATUSES } from '../config/constants.js';
+import { AiAssessment } from '../models/AiAssessment.js';
 import { Intervention } from '../models/Intervention.js';
 import { Order } from '../models/Order.js';
 import { Product } from '../models/Product.js';
@@ -276,13 +277,14 @@ export async function getReturnDetails(returnId, user) {
     throw new ApiError(403, 'FORBIDDEN', 'You do not have access to this return request.');
   }
 
-  const [events, interventions, recoveryRecords] = await Promise.all([
+  const [events, interventions, recoveryRecords, latestAiAssessment] = await Promise.all([
     ReturnEvent.find({ returnId: ret._id }).sort({ timestamp: 1 }).lean(),
     Intervention.find({ returnId: ret._id }).sort({ createdAt: -1 }).lean(),
     RecoveryRecord.find({ returnId: ret._id }).sort({ createdAt: -1 }).lean(),
+    AiAssessment.findOne({ returnId: ret._id }).sort({ createdAt: -1 }).lean(),
   ]);
 
-  return { return: ret, events, interventions, recoveryRecords };
+  return { return: ret, events, interventions, recoveryRecords, latestAiAssessment };
 }
 
 export async function getReturnTimeline(returnId, user) {
