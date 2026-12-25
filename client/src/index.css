@@ -1,0 +1,144 @@
+@import "tailwindcss";
+
+@theme {
+  /* Core Second Life Line Palette */
+  --color-canvas: #f7f3ea;
+  --color-surface: #fcf9f2;
+  --color-paper-deep: #ede7d9;
+  --color-muted: #ebe4d5;
+  --color-border: #cfc6b2;
+  --color-border-strong: #9f9580;
+
+  --color-ink: #2b2b28;
+  --color-ink-secondary: #4a4944;
+  --color-ink-muted: #595751;
+
+  --color-forest: #1f4d3a;
+  --color-forest-hover: #173a2b;
+  --color-sage: #8fa98f;
+  --color-sage-soft: #e2e9df;
+  --color-sage-ink: #395439;
+
+  /* 6 Recovery Route Colours (exact spec hexes) */
+  --color-route-exchange: #4f6d7a;
+  --color-route-exchange-ink: #364d57;
+  --color-route-troubleshooting: #c79a3b;
+  --color-route-troubleshooting-ink: #735412;
+  --color-route-resale: #1f4d3a;
+  --color-route-repair: #b8643e;
+  --color-route-repair-ink: #8c4627;
+  --color-route-donation: #7a5568;
+  --color-route-recycling: #6b7a3a;
+  --color-route-recycling-ink: #4c5726;
+
+  /* Semantic aliases (keep existing Phase 1 pages consistent) */
+  --color-terracotta: #8c4627;
+  --color-terracotta-soft: #f5e6df;
+  --color-ochre: #735412;
+  --color-ochre-soft: #f4ebd4;
+
+  /* Typography */
+  --font-display: "Fraunces", Georgia, Cambria, serif;
+  --font-sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-canvas);
+    color: var(--color-ink);
+    overflow-x: hidden;
+  }
+
+  code,
+  kbd,
+  pre {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Tactile workshop card shadow (flat offset, zero blur/glow) */
+.tag-card {
+  box-shadow: 3px 3px 0 #ded6c4;
+}
+
+.tag-perforation {
+  border-top: 2px dashed #c8bfa9;
+}
+
+/* Subtle graph-paper hairline grid for transit map background (flat, zero gradients) */
+.transit-paper {
+  background-color: #fcf9f2;
+  background-image:
+    linear-gradient(to right, rgba(43, 43, 40, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(43, 43, 40, 0.045) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Rubber stamp one-shot press animation */
+@keyframes rr-stamp-press {
+  0% {
+    transform: rotate(var(--stamp-angle, -3deg)) scale(1.22) translateY(-6px);
+    opacity: 0.35;
+  }
+  58% {
+    transform: rotate(var(--stamp-angle, -3deg)) scale(0.95) translateY(1px);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(var(--stamp-angle, -3deg)) scale(1) translateY(0);
+    opacity: 1;
+  }
+}
+
+.rr-stamp-animate {
+  transform: rotate(var(--stamp-angle, -3deg));
+  animation: rr-stamp-press 380ms cubic-bezier(0.22, 1, 0.36, 1) 1 forwards;
+}
+
+/* Parcel rail indicator for LoadingState (solid flat block, no gradients) */
+@keyframes rr-rail-shuttle {
+  0% {
+    transform: translateX(0%);
+  }
+  50% {
+    transform: translateX(260%);
+  }
+  100% {
+    transform: translateX(0%);
+  }
+}
+
+.rr-rail-shuttle {
+  animation: rr-rail-shuttle 1.8s ease-in-out infinite;
+}
+
+/* Parcel ring pulse on active station */
+@keyframes rr-station-pulse {
+  0% {
+    r: 10;
+    opacity: 0.65;
+  }
+  100% {
+    r: 19;
+    opacity: 0;
+  }
+}
+
+.rr-station-pulse {
+  animation: rr-station-pulse 1.5s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rr-stamp-animate,
+  .rr-rail-shuttle,
+  .rr-station-pulse {
+    animation: none !important;
+  }
+
+  .rr-motion-safe-transition {
+    transition: none !important;
+  }
+}

@@ -37,7 +37,7 @@ Rules run top-to-bottom. The **first matching rule** produces the decision (and 
 | Priority | Rule ID | Condition | Resulting Return Status / Outcome | Suggested Route / Action | Explanation Template (Shown to User) |
 |----------|---------|-----------|-----------------------------------|--------------------------|--------------------------------------|
 | **P0** | `R00_SAFETY_HAZARD` | Any `safetyFlags` selected (`SMOKE`, `BURNING_SMELL`, `OVERHEATING`, `SWOLLEN_BATTERY`, `LIQUID_NEAR_ELECTRICALS`) **OR** description matches hazard keywords (e.g., "smoke", "smoking", "burning smell", "burnt", "sparks", "overheating", "hot to touch", "swollen battery", "bulging battery", "leaking battery", "liquid spilled", "water near plug"). | `UNDER_REVIEW` (flagged `hasSafetyHazard: true`). **Troubleshooting is strictly blocked.** If window expired, also record `EXPIRED_EXCEPTION_REVIEW` in `eligibility.status`. | `SELLER_REVIEW` (stop using product; manual safety review) | "Safety flag detected. For your safety, we have not suggested troubleshooting. Do not use or charge the item; the seller will review this directly." |
-| **P1** | `R01_INTEGRITY_GUARD` | Caller does not own order item, item not found, order is `CANCELLED`, or a return already exists for `orderItemId`. | **Reject HTTP request** (`403`, `404`, `400`, or `409 DUPLICATE_RETURN`). No return created. | None | Clear error message in API envelope. |
+| **P1** | `R01_INTEGRITY_GUARD` | Caller does not own order item, item not found, order is `CANCELLED`, `images.length > 3`, or an active return (`isActive: true`) already exists for `orderItemId`. (A previously `CANCELLED` return has `isActive: false`, so re-opening is allowed and re-evaluated against P0–P5 including the 7-day window.) | **Reject HTTP request** (`403`, `404`, `400`, or `409 DUPLICATE_RETURN`). No return created. | None | Clear error message in API envelope. |
 | **P2a** | `R02_WINDOW_NOT_STARTED` | `order.deliveredAt` is `null` (order not yet delivered). | `UNDER_REVIEW` with `eligibility.status: 'WINDOW_NOT_STARTED'` (standard 7-day window has **not** started). | `SELLER_REVIEW` | "Your order has no recorded delivery date yet, so the standard 7-day return window has not started. The seller will review your request." |
 | **P2b** | `R03_WINDOW_EXPIRED` | Current UTC time `>` `windowEndsAt` (which is `23:59:59.999 Asia/Kolkata` on the 7th calendar day after the delivery date). | `EXCEPTION_REVIEW` with `eligibility.status: 'EXPIRED_EXCEPTION_REVIEW'`. **Never auto-reject.** | `SELLER_REVIEW` (exception review; applicable policy/statutory rights still reviewed by seller) | "The standard 7-day return window ended on `<IST date>`. Your request is not automatically rejected and has been sent for exception review." |
 | **P3a** | `R04_WRONG_SIZE_EXCHANGE` | `reason === 'WRONG_SIZE_OR_VARIANT'`, product `returnPolicy.allowsExchange !== false`, **and** requested size/variant stock `> 0` (checked on DB). | `REQUESTED` + creates `Intervention` (`type: 'EXCHANGE'`, `status: 'SUGGESTED'`). | `EXCHANGE` | "Your requested size/variant is in stock. We suggest an exchange, or you may decline and continue the return." |
@@ -126,11 +126,11 @@ stateDiagram-v2
 |-------------|-------------------|---------------|----------------|
 | `REQUESTED` | `UNDER_REVIEW` | `BUYER` (decline/failed) or `SELLER` | Note |
 | `REQUESTED` | `CLOSED` | `BUYER` (confirmed intervention fixed issue) | `successful: true` on intervention |
-| `REQUESTED` | `CANCELLED` | `BUYER` | Optional note |
+| `REQUESTED` | `CANCELLED` | `BUYER` | Optional note (sets `isActive: false`; re-opening allowed under 7-day rules) |
 | `EXCEPTION_REVIEW` | `UNDER_REVIEW`, `APPROVED`, `REJECTED` | `SELLER` | `reason` required for approve/reject |
-| `EXCEPTION_REVIEW` | `CANCELLED` | `BUYER` | Optional note |
+| `EXCEPTION_REVIEW` | `CANCELLED` | `BUYER` | Optional note (sets `isActive: false`; re-opening allowed under 7-day rules) |
 | `UNDER_REVIEW` | `APPROVED`, `REJECTED` | `SELLER` | `reason` required |
-| `UNDER_REVIEW` | `CANCELLED` | `BUYER` | Optional note |
+| `UNDER_REVIEW` | `CANCELLED` | `BUYER` | Optional note (sets `isActive: false`; re-opening allowed under 7-day rules) |
 | `APPROVED` | `ITEM_RECEIVED`, `CLOSED` | `SELLER` | Note |
 | `ITEM_RECEIVED` | `INSPECTED` | `SELLER` | `verifiedCondition` |
 | `INSPECTED` | `CLOSED` | `SELLER` | Recovery record finished + note |

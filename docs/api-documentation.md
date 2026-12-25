@@ -15,7 +15,7 @@
 - **Money:** Integer **paise (INR)**. Example: `₹1,499.00` = `149900`.
 - **Dates:** ISO-8601 strings in **UTC** (e.g., `2026-12-24T18:29:59.999Z`). Return-window boundaries are calculated in `Asia/Kolkata` and returned alongside UTC timestamps.
 - **Pagination (list endpoints):** `?page=1&limit=20` (max `limit=100`).
-- **Demo/Dev Endpoints:** Routes tagged `[DEV/DEMO]` return `403 DEMO_FEATURES_DISABLED` unless `ENABLE_DEMO_FEATURES=true`.
+- **Demo/Dev Endpoints:** Routes tagged `[DEV/DEMO]` are gated behind `ENABLE_DEMO_FEATURES` (default **`false`**) and return `403 DEMO_FEATURES_DISABLED` when disabled.
 
 ### Standard Response Envelopes
 
@@ -67,10 +67,10 @@
 | `401` | `INVALID_CREDENTIALS` | Wrong email or password on login |
 | `403` | `FORBIDDEN` | Authenticated user lacks required role or does not own the resource |
 | `403` | `ACCOUNT_INACTIVE` | User account is deactivated (`isActive: false`) |
-| `403` | `DEMO_FEATURES_DISABLED` | Dev/demo route called while `ENABLE_DEMO_FEATURES` is false |
+| `403` | `DEMO_FEATURES_DISABLED` | Dev/demo route called while `ENABLE_DEMO_FEATURES` is `false` (the default) |
 | `404` | `NOT_FOUND` | Resource does not exist |
 | `409` | `EMAIL_ALREADY_EXISTS` | Registering with an existing email |
-| `409` | `DUPLICATE_RETURN` | A return already exists for `orderItemId` (unique index violation) |
+| `409` | `DUPLICATE_RETURN` | An active return (`isActive: true`) already exists for `orderItemId` (partial unique index violation) |
 | `409` | `CONFLICT` | Concurrent update conflict or action no longer valid for current state |
 | `413` | `FILE_TOO_LARGE` | Uploaded image exceeds max size (default `5 MB`) |
 | `429` | `RATE_LIMITED` | Too many requests (auth, upload, or AI classify endpoints) |
@@ -131,11 +131,11 @@ Rate limit: stricter window on `register` and `login`.
 
 | Method | Path | Role | Request Body / Query | Success Response (`data`) | Error Codes |
 |--------|------|------|----------------------|---------------------------|-------------|
-| `POST` | `/returns` | `BUYER` | `{ orderId, orderItemId, reason, description?, answers?, reportedCondition, safetyFlags?, images?, requestedExchange? }` *(server enforces ownership, full qty, `unitPricePaise`, 7-day IST window, duplicate check, safety gate, deterministic decision)* | `201` `{ return, decision, eligibility, interventions }` | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 DUPLICATE_RETURN` |
+| `POST` | `/returns` | `BUYER` | `{ orderId, orderItemId, reason, description?, answers?, reportedCondition, safetyFlags?, images?, requestedExchange? }` *(`images[]` optional, max 3; server enforces ownership, full qty, `unitPricePaise`, 7-day IST window, active duplicate check, safety gate, deterministic decision)* | `201` `{ return, decision, eligibility, interventions }` | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404 NOT_FOUND`, `409 DUPLICATE_RETURN` |
 | `GET` | `/returns/my` | `BUYER` | Query: `page, limit, status, reason` | `200` `{ items: Return[], pagination }` | `401`, `403 FORBIDDEN` |
 | `GET` | `/returns/seller` | `SELLER` | Query: `page, limit, status, reason, hasSafetyHazard, productId` | `200` `{ items: Return[], pagination }` | `401`, `403 FORBIDDEN` |
 | `GET` | `/returns/:id` | `BUYER` (owner) or `SELLER` (owner) | — | `200` `{ return, interventions, recoveryRecords, latestAiAssessment }` | `400`, `401`, `403 FORBIDDEN`, `404 NOT_FOUND` |
-| `POST` | `/returns/:id/cancel` | `BUYER` (owner) | `{ note? }` *(allowed only before `ITEM_RECEIVED` / `CLOSED`)* | `200` `{ return }` | `400 INVALID_TRANSITION`, `401`, `403 FORBIDDEN`, `404` |
+| `POST` | `/returns/:id/cancel` | `BUYER` (owner) | `{ note? }` *(allowed only before `ITEM_RECEIVED` / `CLOSED`; sets `status: 'CANCELLED'` and `isActive: false` so the buyer can re-open a return later under the 7-day rules)* | `200` `{ return }` | `400 INVALID_TRANSITION`, `401`, `403 FORBIDDEN`, `404` |
 | `POST` | `/returns/:id/interventions/:interventionId/respond` | `BUYER` (owner) | `{ response: 'ACCEPTED' \| 'DECLINED', note? }` *(buyers may always decline)* | `200` `{ intervention, return }` | `400 INVALID_TRANSITION`, `401`, `403 FORBIDDEN`, `404` |
 | `POST` | `/returns/:id/interventions/:interventionId/outcome` | `BUYER` (owner) | `{ successful: boolean, note? }` *(e.g. troubleshooting fixed or still broken)* | `200` `{ intervention, return }` *(if `successful: true`, resolves return as `PREVENTED_BY_INTERVENTION`; if `false`, continues to `UNDER_REVIEW`)* | `400 INVALID_TRANSITION`, `401`, `403 FORBIDDEN`, `404` |
 | `POST` | `/returns/:id/assess` | `SELLER` (owner) | `{ verifiedCondition, note?, triggerAi?: boolean }` | `200` `{ return, decision, aiAssessment? }` | `400 VALIDATION_ERROR`, `401`, `403 FORBIDDEN`, `404` |

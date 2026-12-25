@@ -40,9 +40,11 @@ Read docs/spec.md before planning. It is the source of truth.
 
 \- An expired window goes to EXCEPTION\_REVIEW, never automatic rejection.
 
-\- One seller per order. One return per order item (unique index on orderItemId), full quantity.
+\- One seller per order. Full quantity per order item. A cancelled return can be re-opened (use a partial unique index on `orderItemId` with `isActive: true`; set `isActive: false` only on cancel). The 7-day rules still apply.
 
-\- Demo orders and demo delivery dates are seed or development features only.
+\- Return photos use `images[]` with a maximum of 3 optional photos.
+
+\- Demo orders, demo delivery dates, and demo endpoints are gated behind `ENABLE_DEMO_FEATURES` (default `false`).
 
 \- Return status: REQUESTED, EXCEPTION\_REVIEW, UNDER\_REVIEW, APPROVED, REJECTED, ITEM\_RECEIVED, INSPECTED, CLOSED, CANCELLED.
 
