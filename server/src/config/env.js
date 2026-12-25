@@ -74,6 +74,10 @@ const mongoTransactionsEnabled = parseBoolean(
 );
 const allowedOrigins = parseOrigins(process.env.CLIENT_URL, 'http://localhost:5173');
 
+const cloudinaryCloudName = (process.env.CLOUDINARY_CLOUD_NAME || '').trim();
+const cloudinaryApiKey = (process.env.CLOUDINARY_API_KEY || '').trim();
+const cloudinaryApiSecret = (process.env.CLOUDINARY_API_SECRET || '').trim();
+
 if (nodeEnv === 'production') {
   if (!mongoUri) {
     throw new Error('MONGODB_URI is required when NODE_ENV=production.');
@@ -109,4 +113,7 @@ export const env = Object.freeze({
   defaultReturnWindowDays,
   enableDemoFeatures,
   mongoTransactionsEnabled,
+  cloudinaryCloudName,
+  cloudinaryApiKey,
+  cloudinaryApiSecret,
 });

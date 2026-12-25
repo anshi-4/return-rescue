@@ -15,3 +15,18 @@ export const authRateLimiter = rateLimit({
     },
   },
 });
+
+export const uploadRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  skip: () => env.isTest,
+  message: {
+    success: false,
+    error: {
+      code: 'RATE_LIMITED',
+      message: 'Too many image uploads. Please wait a few minutes and try again.',
+    },
+  },
+});

@@ -41,7 +41,50 @@ export const SAFETY_FLAGS = Object.freeze([
 ]);
 
 export const MAX_RETURN_IMAGES = 3;
+export const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const ALLOWED_IMAGE_MIMES = Object.freeze([
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+]);
 export const RETURN_WINDOW_TIMEZONE = 'Asia/Kolkata';
+
+export const PRODUCT_CATEGORIES = Object.freeze([
+  'APPAREL',
+  'FOOTWEAR',
+  'ELECTRONICS',
+  'HOME_KITCHEN',
+  'ACCESSORIES',
+  'OTHER',
+]);
+
+export const ORDER_STATUSES = Object.freeze([
+  'PLACED',
+  'CONFIRMED',
+  'SHIPPED',
+  'DELIVERED',
+  'CANCELLED',
+]);
+
+export const RETURN_REASONS = Object.freeze([
+  'WRONG_SIZE_OR_VARIANT',
+  'NOT_WORKING',
+  'DAMAGED',
+  'NOT_AS_DESCRIBED',
+  'NO_LONGER_NEEDED',
+  'MISSING_PARTS',
+  'OTHER',
+]);
+
+export const REPORTED_CONDITIONS = Object.freeze([
+  'UNOPENED',
+  'UNUSED_OPENED',
+  'LIGHTLY_USED',
+  'DAMAGED_FIXABLE',
+  'DAMAGED_UNUSABLE',
+  'DEFECTIVE',
+  'UNKNOWN',
+]);
 
 export const AUTH_COOKIE_NAME = 'rr_token';
 export const CSRF_COOKIE_NAME = 'rr_csrf';

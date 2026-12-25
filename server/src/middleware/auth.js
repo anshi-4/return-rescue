@@ -32,6 +32,22 @@ export async function requireAuth(req, _res, next) {
   }
 }
 
+export async function optionalAuth(req, _res, next) {
+  const token = req.cookies?.[AUTH_COOKIE_NAME];
+  if (!token) return next();
+
+  try {
+    const payload = verifyAuthToken(token);
+    const user = await User.findById(payload.sub);
+    if (user && user.isActive && user.tokenVersion === payload.tv) {
+      req.user = user;
+    }
+  } catch {
+    // Public routes ignore invalid/stale cookies rather than blocking guests
+  }
+  return next();
+}
+
 export function requireRole(...allowedRoles) {
   return (req, _res, next) => {
     if (!req.user) {
