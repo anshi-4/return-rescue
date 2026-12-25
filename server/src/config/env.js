@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 dotenv.config();
 
 const ALLOWED_NODE_ENVS = ['development', 'production', 'test'];
+const ALLOWED_SAMESITE = ['lax', 'strict', 'none'];
 
 function parsePositiveInteger(rawValue, fallback, name) {
   if (rawValue === undefined || rawValue === '') return fallback;
@@ -44,6 +45,28 @@ const defaultReturnWindowDays = parsePositiveInteger(
 );
 
 const mongoUri = (process.env.MONGODB_URI || '').trim();
+const jwtSecret = (process.env.JWT_SECRET || '').trim();
+const jwtExpiresIn = (process.env.JWT_EXPIRES_IN || '1d').trim();
+
+const cookieSameSite = (process.env.COOKIE_SAMESITE || 'lax').trim().toLowerCase();
+if (!ALLOWED_SAMESITE.includes(cookieSameSite)) {
+  throw new Error(
+    `Invalid COOKIE_SAMESITE "${cookieSameSite}". Expected one of: ${ALLOWED_SAMESITE.join(', ')}.`
+  );
+}
+
+const defaultCookieSecure = nodeEnv === 'production' || cookieSameSite === 'none';
+const cookieSecure = parseBoolean(process.env.COOKIE_SECURE, defaultCookieSecure);
+if (cookieSameSite === 'none' && !cookieSecure) {
+  throw new Error('COOKIE_SECURE must be true when COOKIE_SAMESITE=none.');
+}
+
+const authRateLimitMax = parsePositiveInteger(
+  process.env.AUTH_RATE_LIMIT_MAX,
+  15,
+  'AUTH_RATE_LIMIT_MAX'
+);
+
 const enableDemoFeatures = parseBoolean(process.env.ENABLE_DEMO_FEATURES, false);
 const mongoTransactionsEnabled = parseBoolean(
   process.env.MONGO_TRANSACTIONS_ENABLED,
@@ -51,14 +74,24 @@ const mongoTransactionsEnabled = parseBoolean(
 );
 const allowedOrigins = parseOrigins(process.env.CLIENT_URL, 'http://localhost:5173');
 
-if (nodeEnv === 'production' && !mongoUri) {
-  throw new Error('MONGODB_URI is required when NODE_ENV=production.');
-}
-
-if (nodeEnv !== 'production' && !mongoUri) {
-  console.warn(
-    '[config] Warning: MONGODB_URI is not set. Server will start without a database connection.'
-  );
+if (nodeEnv === 'production') {
+  if (!mongoUri) {
+    throw new Error('MONGODB_URI is required when NODE_ENV=production.');
+  }
+  if (!jwtSecret || jwtSecret.length < 32) {
+    throw new Error('JWT_SECRET (minimum 32 characters) is required when NODE_ENV=production.');
+  }
+} else {
+  if (!mongoUri && nodeEnv !== 'test') {
+    console.warn(
+      '[config] Warning: MONGODB_URI is not set. Server will start without a database connection.'
+    );
+  }
+  if (!jwtSecret && nodeEnv !== 'test') {
+    console.warn(
+      '[config] Warning: JWT_SECRET is not set. Auth endpoints will return an error until you add it to server/.env.'
+    );
+  }
 }
 
 export const env = Object.freeze({
@@ -67,6 +100,11 @@ export const env = Object.freeze({
   isTest: nodeEnv === 'test',
   port,
   mongoUri,
+  jwtSecret,
+  jwtExpiresIn,
+  cookieSameSite,
+  cookieSecure,
+  authRateLimitMax,
   allowedOrigins,
   defaultReturnWindowDays,
   enableDemoFeatures,

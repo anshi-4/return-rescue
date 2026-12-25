@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import { env } from './config/env.js';
 import { ApiError } from './utils/ApiError.js';
 import apiRouter from './routes/index.js';
@@ -10,10 +11,15 @@ import { errorHandler } from './middleware/errorHandler.js';
 export function createApp() {
   const app = express();
 
+  // Required on Render/Vercel proxy so rate limiting and secure cookies see HTTPS properly
+  if (env.isProduction) {
+    app.set('trust proxy', 1);
+  }
+
   // Security headers
   app.use(helmet());
 
-  // Strict CORS allow-list
+  // Strict CORS allow-list (credentials enabled for httpOnly cookies)
   app.use(
     cors({
       origin(origin, callback) {
@@ -25,6 +31,9 @@ export function createApp() {
       credentials: true,
     })
   );
+
+  // Cookie parsing (for httpOnly auth token + CSRF cookie)
+  app.use(cookieParser());
 
   // Body parsing with size limits
   app.use(express.json({ limit: '1mb' }));

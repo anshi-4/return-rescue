@@ -1,17 +1,29 @@
 import { useState } from 'react';
-import { Link, NavLink, Outlet } from 'react-router';
-import { Leaf, Menu, X, ArrowLeftRight, LogIn } from 'lucide-react';
+import { Link, NavLink, Outlet, useNavigate } from 'react-router';
+import { Leaf, Menu, X, LogOut, Palette } from 'lucide-react';
 import Badge from '../common/Badge';
+import { useAuth } from '../../hooks/useAuth';
 
 export default function WorkspaceShell({
   roleLabel,
   badgeVariant,
   navItems,
-  switchToPath,
-  switchToLabel,
   accentClass = 'bg-surface border-border',
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    setLoggingOut(true);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } finally {
+      setLoggingOut(false);
+    }
+  };
 
   const renderLinks = (onNavigate) => (
     <nav className="flex flex-1 flex-col gap-1 px-3 py-4">
@@ -24,7 +36,7 @@ export default function WorkspaceShell({
             end={item.end}
             onClick={onNavigate}
             className={({ isActive }) =>
-              `flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+              `flex items-center gap-2.5 rounded-sm px-3 py-2.5 text-sm font-medium transition ${
                 isActive
                   ? 'bg-forest text-surface'
                   : 'text-ink-secondary hover:bg-muted hover:text-ink'
@@ -48,12 +60,12 @@ export default function WorkspaceShell({
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Open navigation menu"
-            className="rounded-lg border border-border bg-canvas p-2 text-ink hover:bg-muted"
+            className="rounded-sm border border-border bg-canvas p-2 text-ink hover:bg-muted"
           >
             <Menu className="h-4 w-4" />
           </button>
           <Link to="/" className="flex min-w-0 items-center gap-2">
-            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-forest text-surface">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-sm bg-forest text-surface">
               <Leaf className="h-4 w-4" />
             </span>
             <span className="truncate font-display text-base font-semibold">Return Rescue</span>
@@ -77,41 +89,44 @@ export default function WorkspaceShell({
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-forest text-surface">
+                <span className="flex h-8 w-8 items-center justify-center rounded-sm bg-forest text-surface">
                   <Leaf className="h-4 w-4" />
                 </span>
                 <div>
                   <p className="font-display text-sm font-semibold leading-tight">Return Rescue</p>
-                  <p className="text-[11px] text-ink-muted">{roleLabel} Preview</p>
+                  <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                    {user?.name || roleLabel}
+                  </p>
                 </div>
               </Link>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close navigation menu"
-                className="rounded-lg p-1.5 text-ink-secondary hover:bg-muted"
+                className="rounded-sm p-1.5 text-ink-secondary hover:bg-muted"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
             {renderLinks(() => setMobileOpen(false))}
-            <div className="border-t border-border p-3 space-y-2">
+            <div className="space-y-2 border-t border-border p-3">
               <Link
-                to={switchToPath}
+                to="/design"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center gap-2 rounded-xl border border-border bg-canvas px-3 py-2 text-xs font-medium text-ink hover:bg-muted"
+                className="flex items-center justify-center gap-2 rounded-sm border border-border bg-canvas px-3 py-2 text-xs font-medium text-ink hover:bg-muted"
               >
-                <ArrowLeftRight className="h-3.5 w-3.5" />
-                {switchToLabel}
+                <Palette className="h-3.5 w-3.5" />
+                Second Life Design
               </Link>
-              <Link
-                to="/login"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-ink-secondary hover:bg-muted"
+              <button
+                type="button"
+                onClick={handleLogout}
+                disabled={loggingOut}
+                className="flex w-full items-center justify-center gap-2 rounded-sm border border-ink bg-surface px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink hover:bg-muted disabled:opacity-60"
               >
-                <LogIn className="h-3.5 w-3.5" />
-                Login / Signup Preview
-              </Link>
+                <LogOut className="h-3.5 w-3.5" />
+                {loggingOut ? 'Signing out…' : 'Log out'}
+              </button>
             </div>
           </aside>
         </div>
@@ -124,39 +139,48 @@ export default function WorkspaceShell({
         >
           <div className="border-b border-border px-5 py-5">
             <Link to="/" className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-forest text-surface">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-forest text-surface">
                 <Leaf className="h-5 w-5" />
               </span>
               <div className="min-w-0">
                 <p className="truncate font-display text-base font-semibold leading-tight text-ink">
                   Return Rescue
                 </p>
-                <p className="text-xs text-ink-muted">Circular Returns</p>
+                <p className="font-mono text-[10px] uppercase tracking-wider text-ink-muted">
+                  Second Life Line
+                </p>
               </div>
             </Link>
             <div className="mt-3 flex flex-wrap gap-1.5">
-              <Badge variant={badgeVariant}>{roleLabel} Layout</Badge>
-              <Badge variant="ochre">No Auth Yet</Badge>
+              <Badge variant={badgeVariant}>{roleLabel} Pass</Badge>
             </div>
+            {user ? (
+              <div className="mt-3 rounded-sm border border-border bg-canvas px-3 py-2">
+                <p className="truncate text-xs font-semibold text-ink">{user.name}</p>
+                <p className="truncate font-mono text-[10px] text-ink-muted">{user.email}</p>
+              </div>
+            ) : null}
           </div>
 
           {renderLinks()}
 
-          <div className="border-t border-border p-4 space-y-2">
+          <div className="space-y-2 border-t border-border p-4">
             <Link
-              to={switchToPath}
-              className="flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-canvas px-3 py-2 text-xs font-medium text-ink transition hover:bg-muted"
+              to="/design"
+              className="flex w-full items-center justify-center gap-2 rounded-sm border border-border bg-canvas px-3 py-2 text-xs font-medium text-ink transition hover:bg-muted"
             >
-              <ArrowLeftRight className="h-3.5 w-3.5" />
-              {switchToLabel}
+              <Palette className="h-3.5 w-3.5" />
+              Design System
             </Link>
-            <Link
-              to="/login"
-              className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-ink-secondary transition hover:bg-muted"
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="flex w-full items-center justify-center gap-2 rounded-sm border border-ink bg-surface px-3 py-2 font-mono text-xs font-semibold uppercase tracking-wider text-ink transition hover:bg-muted disabled:opacity-60"
             >
-              <LogIn className="h-3.5 w-3.5" />
-              Auth Screens (Phase 2)
-            </Link>
+              <LogOut className="h-3.5 w-3.5" />
+              {loggingOut ? 'Signing out…' : 'Log out'}
+            </button>
           </div>
         </aside>
 

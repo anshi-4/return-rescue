@@ -8,10 +8,13 @@ import {
   Recycle,
   Scale,
 } from 'lucide-react';
+import { useAuth } from '../hooks/useAuth';
 import Badge from '../components/common/Badge';
 import HealthStatusCard from '../components/common/HealthStatusCard';
 
 export default function LandingPage() {
+  const { user } = useAuth();
+
   return (
     <div className="min-h-screen bg-canvas text-ink">
       <header className="border-b border-border bg-surface">
@@ -30,22 +33,33 @@ export default function LandingPage() {
           <div className="flex items-center gap-2">
             <Link
               to="/design"
-              className="hidden rounded-xl border border-border bg-canvas px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-muted sm:inline-flex sm:text-sm"
+              className="hidden rounded-sm border border-border bg-canvas px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-muted sm:inline-flex sm:text-sm"
             >
               Design System
             </Link>
-            <Link
-              to="/login"
-              className="rounded-xl border border-border bg-canvas px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-muted sm:text-sm"
-            >
-              Login
-            </Link>
-            <Link
-              to="/signup"
-              className="rounded-xl bg-forest px-3.5 py-2 text-xs font-medium text-surface transition hover:bg-forest-hover sm:text-sm"
-            >
-              Sign up
-            </Link>
+            {user ? (
+              <Link
+                to={user.role === 'SELLER' ? '/seller/dashboard' : '/buyer/dashboard'}
+                className="rounded-sm bg-forest px-3.5 py-2 text-xs font-medium text-surface transition hover:bg-forest-hover sm:text-sm"
+              >
+                Open {user.role === 'SELLER' ? 'Seller' : 'Buyer'} Dashboard
+              </Link>
+            ) : (
+              <>
+                <Link
+                  to="/login"
+                  className="rounded-sm border border-border bg-canvas px-3.5 py-2 text-xs font-medium text-ink transition hover:bg-muted sm:text-sm"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/signup"
+                  className="rounded-sm bg-forest px-3.5 py-2 text-xs font-medium text-surface transition hover:bg-forest-hover sm:text-sm"
+                >
+                  Sign up
+                </Link>
+              </>
+            )}
           </div>
         </div>
       </header>
@@ -53,7 +67,7 @@ export default function LandingPage() {
       <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14">
         <div className="mb-10 max-w-3xl">
           <Badge variant="sage" className="mb-4">
-            No Auth Yet · All 12 Screens Scaffolded
+            Phase 2 Auth Active · Second Life Line UI
           </Badge>
           <h1 className="font-display text-3xl font-semibold tracking-tight text-ink sm:text-5xl">
             Smarter returns that protect buyers and recover product value.

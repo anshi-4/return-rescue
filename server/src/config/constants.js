@@ -42,3 +42,7 @@ export const SAFETY_FLAGS = Object.freeze([
 
 export const MAX_RETURN_IMAGES = 3;
 export const RETURN_WINDOW_TIMEZONE = 'Asia/Kolkata';
+
+export const AUTH_COOKIE_NAME = 'rr_token';
+export const CSRF_COOKIE_NAME = 'rr_csrf';
+export const CSRF_HEADER_NAME = 'x-csrf-token';

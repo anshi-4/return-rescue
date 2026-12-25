@@ -10,7 +10,9 @@
 
 - **Base URL:** `/api/v1`
 - **Content-Type:** `application/json` (except image upload, which uses `multipart/form-data`)
-- **Authentication:** `Authorization: Bearer <jwt>` header (verified by `auth` middleware; checks `user.isActive` and `user.tokenVersion`).
+- **Authentication:** `httpOnly` cookie (`rr_token`) holding a signed JWT (`HS256`, `JWT_EXPIRES_IN`, default `1d`). Verified by `requireAuth` middleware (checks `user.isActive` and `user.tokenVersion`). No JWT is stored in `localStorage`.
+- **CSRF Protection:** Readable `rr_csrf` cookie paired with `X-CSRF-Token` header (double-submit pattern checked with `crypto.timingSafeEqual`) on authenticated state-changing requests (`POST`, `PUT`, `PATCH`, `DELETE`), plus strict `Origin` allow-list checking.
+- **Vercel ↔ Render Cookie Strategy:** Same-origin proxy (Vite `server.proxy` locally, `client/vercel.json` rewrites in production) so `rr_token` stays a first-party `HttpOnly; SameSite=Lax; Secure` cookie. Optional fallback env vars (`COOKIE_SAMESITE=none`, `COOKIE_SECURE=true`) support direct cross-origin calls.
 - **Roles:** `BUYER`, `SELLER` (derived strictly from the verified JWT, never from request bodies).
 - **Money:** Integer **paise (INR)**. Example: `₹1,499.00` = `149900`.
 - **Dates:** ISO-8601 strings in **UTC** (e.g., `2026-12-24T18:29:59.999Z`). Return-window boundaries are calculated in `Asia/Kolkata` and returned alongside UTC timestamps.
@@ -66,6 +68,7 @@
 | `401` | `UNAUTHORIZED` | Missing, expired, malformed, or revoked JWT (`tokenVersion` mismatch) |
 | `401` | `INVALID_CREDENTIALS` | Wrong email or password on login |
 | `403` | `FORBIDDEN` | Authenticated user lacks required role or does not own the resource |
+| `403` | `CSRF_INVALID` | Missing or mismatched `X-CSRF-Token` header on a state-changing authenticated request |
 | `403` | `ACCOUNT_INACTIVE` | User account is deactivated (`isActive: false`) |
 | `403` | `DEMO_FEATURES_DISABLED` | Dev/demo route called while `ENABLE_DEMO_FEATURES` is `false` (the default) |
 | `404` | `NOT_FOUND` | Resource does not exist |
@@ -94,12 +97,11 @@ Rate limit: stricter window on `register` and `login`.
 
 | Method | Path | Role | Request Body / Query | Success Response (`data`) | Error Codes |
 |--------|------|------|----------------------|---------------------------|-------------|
-| `POST` | `/auth/register` | Public | `{ name, email, password, role }` (`BUYER` or `SELLER`) | `201` `{ user: { id, name, email, role }, token }` | `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_EXISTS`, `429 RATE_LIMITED` |
-| `POST` | `/auth/login` | Public | `{ email, password }` | `200` `{ user: { id, name, email, role }, token }` | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 ACCOUNT_INACTIVE`, `429 RATE_LIMITED` |
-| `GET` | `/auth/me` | `BUYER`, `SELLER` | — | `200` `{ user: { id, name, email, role, isActive, createdAt } }` | `401 UNAUTHORIZED`, `403 ACCOUNT_INACTIVE` |
-| `PATCH` | `/auth/me` | `BUYER`, `SELLER` | `{ name }` *(role/email/isActive ignored or rejected)* | `200` `{ user }` | `400 VALIDATION_ERROR`, `401 UNAUTHORIZED` |
-| `POST` | `/auth/change-password` | `BUYER`, `SELLER` | `{ currentPassword, newPassword }` | `200` `{ message, token }` *(increments `tokenVersion` and issues fresh token)* | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `401 UNAUTHORIZED` |
-| `POST` | `/auth/logout` | `BUYER`, `SELLER` | — | `200` `{ message }` *(increments `tokenVersion` to revoke old JWT)* | `401 UNAUTHORIZED` |
+| `POST` | `/auth/register` | Public | `{ name, email, password, role }` (`BUYER` or `SELLER`; locked after signup) | `201` `{ user: { id, name, email, role, isActive, createdAt, updatedAt } }` *(sets `rr_token` httpOnly + `rr_csrf` cookies)* | `400 VALIDATION_ERROR`, `409 EMAIL_ALREADY_EXISTS`, `429 RATE_LIMITED` |
+| `POST` | `/auth/login` | Public | `{ email, password }` | `200` `{ user }` *(sets `rr_token` httpOnly + `rr_csrf` cookies)* | `400 VALIDATION_ERROR`, `401 INVALID_CREDENTIALS`, `403 ACCOUNT_INACTIVE`, `429 RATE_LIMITED` |
+| `GET` | `/auth/me` | `BUYER`, `SELLER` | — | `200` `{ user }` | `401 UNAUTHORIZED`, `403 ACCOUNT_INACTIVE` |
+| `PATCH` | `/auth/me` | `BUYER`, `SELLER` | `{ name }` + `X-CSRF-Token` *(explicitly rejects `role`, `email`, `isActive`, etc.)* | `200` `{ user }` | `400 VALIDATION_ERROR`, `401 UNAUTHORIZED`, `403 CSRF_INVALID` |
+| `POST` | `/auth/logout` | `BUYER`, `SELLER` | `X-CSRF-Token` header | `200` `{ message }` *(increments `tokenVersion` and clears cookies)* | `401 UNAUTHORIZED`, `403 CSRF_INVALID` |
 
 ### 3.3 Products (`/products`)
 
